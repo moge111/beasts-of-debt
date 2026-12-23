@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Beasts of Debt</title>
+<meta name="claude:search" content="Beasts of Debt is a top-down pixel-art fantasy RPG for adults. You play a debt collector for a bank owned by a dragon, contracting monsters and fighting hard, strategic turn-based battles across three chapters with branching choices, romance and four endings. A monster-collecting game in the vein of classic handheld RPGs.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="robots" content="noindex">
+<link rel="icon" href="icon.png">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Jersey+15&family=VT323&display=swap">
+<link rel="stylesheet" href="css/style.css">
+</head>
+<body>
+<canvas id="cv" aria-label="Game view"></canvas>
+<div id="floats" aria-hidden="true"></div>
+<div id="hud" hidden>
+  <div class="where"><b id="place"></b><span id="goal"></span></div>
+  <div class="purse"><span id="coin"></span><button id="menuBtn">Menu</button></div>
+</div>
+<div id="toast" role="status"></div>
+<section id="battle" hidden>
+  <div id="foeCard" class="card"></div>
+  <div id="log" role="status"></div>
+  <div id="panel"><div id="meCard" class="card"></div><div id="cmds"></div></div>
+</section>
+<div id="touch" hidden>
+  <div class="pad"><button data-k="up" aria-label="Up"></button><button data-k="left" aria-label="Left"></button><button data-k="right" aria-label="Right"></button><button data-k="down" aria-label="Down"></button></div>
+  <button id="actBtn">Act</button>
+</div>
+<section id="dialog" hidden><canvas id="face" width="74" height="74"></canvas><div class="words"><b id="who"></b><p id="text"></p><div id="opts"></div></div><i id="more" aria-hidden="true"></i></section>
+<section id="modal" hidden></section>
+<section id="title"><div class="inner"><h1>Beasts of Debt</h1><p>A monster-collecting RPG about a dragon, a bank, and what people owe each other.</p><div id="titleBtns"></div><small>For adults: swearing-adjacent humour, dark themes, and romance that fades to black.</small></div></section>
+<div id="veil"></div>
+<script src="js/data.js"></script>
+<script src="js/battle.js"></script>
+<script src="js/sprites.js"></script>
+<script src="js/world.js"></script>
+<script src="js/audio.js"></script>
+<script src="js/story.js"></script>
+<script src="js/ui.js"></script>
+<script src="js/game.js"></script>
+</body>
+</html>
