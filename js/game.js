@@ -5,7 +5,7 @@ const freshState = () => ({ v: 1, on: false, name: 'Tally', look: 0, map: 'mossg
 let G = freshState();
 const cv = $('cv'), cx = cv.getContext('2d');
 const View = { s: 3, w: 0, h: 0, ground: null, shake: 0, motes: [] };
-const P = { px: 0, py: 0, t: 1, fx: 0, fy: 0, step: 0, safe: 0 };
+const P = { px: 0, py: 0, t: 1, fx: 0, fy: 0, walk: 0, safe: 0 };
 let foes = [], keys = new Set(), fresh = false, tapped = null; // tapped remembers presses shorter than a frame or made mid-step
 const stopKeys = () => { keys.clear(); fresh = false; tapped = null; };
 const map = () => MAPS[G.map];
@@ -76,7 +76,7 @@ function tryMove(d) {
   G.dir = d; const [dx, dy] = DIRS[d], x = G.x + dx, y = G.y + dy;
   if (solid(x, y)) { const e = entAt(x, y); if (fresh && e && ['door', 'block'].includes(e.k)) interact(e); fresh = false; return; }
   fresh = false; const from = P.ally ? P.ally.to : [G.x, G.y]; P.ally = { from, to: [G.x, G.y], dir: G.x > from[0] ? 'right' : G.x < from[0] ? 'left' : G.y < from[1] ? 'up' : G.y > from[1] ? 'down' : d }; // the companion steps where you just stood
-  P.fx = G.x; P.fy = G.y; G.x = x; G.y = y; P.t = 0; P.step++;
+  P.fx = G.x; P.fy = G.y; G.x = x; G.y = y; P.t = 0;
 }
 function arrived() {
   const z = map().exits.find(z => G.x >= z.x && G.x < z.x + z.w && G.y >= z.y && G.y < z.y + z.h); if (z) return void run(() => travel(z.to, z.tx, z.ty));
@@ -91,11 +91,11 @@ function touchFoe(f) {
 function update(dt) {
   if (!G.on) return; G.time += dt;
   let spare = 0; const place = () => { P.px = P.fx + (G.x - P.fx) * P.t; P.py = P.fy + (G.y - P.fy) * P.t; };
-  if (P.t < 1) { P.t += dt / .15; if (P.t > .999) { spare = Math.max(0, P.t - 1); P.t = 1; } place(); if (P.t === 1 && !UI.busy) arrived(); }
+  if (P.t < 1) { P.walk += dt / .2; P.t += dt / .2; if (P.t > .999) { spare = Math.max(0, P.t - 1); P.t = 1; } place(); if (P.t === 1 && !UI.busy) arrived(); }
   for (const f of foes) if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.sp); f.px = f.fx + (f.x - f.fx) * f.t; f.py = f.fy + (f.y - f.fy) * f.t; }
   if (UI.busy || Bat.on) return;
   P.safe -= dt;
-  if (P.t === 1) { const d = keys.values().next().value || tapped; tapped = null; if (d) tryMove(d); if (P.t === 0) { P.t = Math.min(.9, spare); place(); } } // time left over from the last tile keeps the pace even
+  if (P.t === 1) { const d = keys.values().next().value || tapped; tapped = null; if (d) tryMove(d); if (P.t === 0) { P.t = Math.min(.9, spare); place(); } else P.walk = 0;  } // time left over from the last tile keeps the pace even
  
   if (UI.busy || !G.party.length) return;
   for (const f of foes) {
@@ -117,6 +117,8 @@ function resize() {
 }
 // How many canvas pixels each art pixel gets. More than 1 lets the map scroll in steps smaller than an art pixel.
 function setDetail(k) { cv.width = View.w * k; cv.height = View.h * k; cx.setTransform(k, 0, 0, k, 0, 0); cx.imageSmoothingEnabled = false; }
+// The map uses the phone's real pixels where that makes scrolling more even, unless the screen is too big to redraw quickly
+function mapDetail() { const dpr = Math.min(3, Math.round(devicePixelRatio || 1)); return View.s % 3 && View.W * View.H * dpr * dpr < 6e6 ? View.s * dpr : View.s; }
 function needDetail(k) { if (cv.width !== View.w * k) setDetail(k); }
 // Safari keeps old button heights when their width changes, so rebuild their boxes
 let cmdsWidth = 0;
@@ -127,7 +129,7 @@ function refitCommands() {
 }
 const lightCv = document.createElement('canvas');
 function drawWorld(now) {
-  needDetail(View.s); const m = map(), th = THEMES[m.theme], { w, h } = View, bob = Math.sin(now / 300), snap = v => Math.round(v * View.s) / View.s, heroX = snap(P.px * T), heroY = snap(P.py * T);
+  const k = mapDetail(); needDetail(k); const m = map(), th = THEMES[m.theme], { w, h } = View, bob = Math.sin(now / 300), snap = v => Math.round(v * k) / k, heroX = snap(P.px * T), heroY = snap(P.py * T);
   const clampCam = (c, view, size) => size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, c));
   let X = clampCam(heroX + 8 - (w >> 1), w, m.w * T), Y = clampCam(heroY + 8 - (h >> 1), h, m.h * T);
   if (View.shake > .5) { X += Math.round((Math.random() - .5) * View.shake); Y += Math.round((Math.random() - .5) * View.shake); }
@@ -146,7 +148,7 @@ function drawWorld(now) {
     else prop({ shrine: 'shrine', sign: 'sign', chest: G.chests[e.id] ? 'chestopen' : 'chest' }[e.k] || e.art, e.x, e.y, 0);
   }
   for (const f of foes) q.push([f.py * T + 15, () => { if (f.stun > 0 && Math.floor(now / 120) % 2) return; const c = beastSprite(f.e.sp, .42), x = snap(f.px * T) + 8 - X - Math.floor(c.width / 2), y = snap(f.py * T) + 16 - Y - c.height + Math.round(Math.abs(Math.sin(now / 200 + f.e.x)) * -2); cx.fillStyle = 'rgba(20,10,30,.28)'; cx.fillRect(x + 6, snap(f.py * T) + 14 - Y, c.width - 12, 2); cx.drawImage(c, x, y); if (f.e.pack.length) { cx.fillStyle = '#b22f3c'; for (let i = 0; i <= f.e.pack.length; i++) cx.fillRect(x + c.width / 2 - 3 + i * 4, y - 4, 3, 3); } if (f.alert > 0) { f.alert -= .016; cx.fillStyle = OUT; cx.fillRect(x + c.width / 2 - 2, y - 13, 5, 10); cx.fillStyle = '#ffd84a'; cx.fillRect(x + c.width / 2 - 1, y - 12, 3, 5); cx.fillRect(x + c.width / 2 - 1, y - 6, 3, 2); } }]);
-  const stride = P.t < 1 ? Math.floor((P.step + P.t) * 1.25) % 4 : 0; // legs move with the ground covered
+  const stride = P.t < 1 ? 1 + Math.floor(P.walk * 5) % 12 : 0; // one full stride every 2.4 tiles
   if (G.ally && P.ally) { const { from: f, to: t, dir } = P.ally, ax = f[0] + (t[0] - f[0]) * P.t, ay = f[1] + (t[1] - f[1]) * P.t; q.push([ay * T + 14, () => drawPerson(cx, snap(ax * T) - X, snap(ay * T) - Y - 7, LOOKS[G.ally], dir, stride)]); }
   q.push([P.py * T + 15, () => drawPerson(cx, heroX - X, heroY - Y - 7, HEROES[G.look], G.dir, stride)]);
   q.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
@@ -245,6 +247,12 @@ document.querySelectorAll('.pad button').forEach(b => { const k = b.dataset.k; b
 $('actBtn').onclick = () => { if (!UI.busy && P.t === 1) act(); };
 addEventListener('resize', resize);
 resize();
+// Phones keep old copies of the game, so ask the site for the latest page on opening and reload if its ?v= number is different
+const build = document.currentScript.src.match(/\?v=(\d+)$/)?.[1];
+if (build) fetch('index.html', { cache: 'reload' }).then(r => r.ok ? r.text() : '').then(html => {
+  const latest = html.match(/game\.js\?v=(\d+)/)?.[1];
+  if (latest && latest !== build && !G.on && sessionStorage.getItem('updatedTo') !== latest) { sessionStorage.setItem('updatedTo', latest); location.reload(); }
+}).catch(() => {}); // offline: play the copy already here
 const hot = window.claude?.hot; hot?.snapshot?.(() => ({ save: G.on ? stateJson() : null }));
 function boot(d) { let ok = false; try { ok = !!d?.save && restore(JSON.parse(d.save)); } catch { ok = false; } if (!ok) toTitle(); requestAnimationFrame(frame); }
 if (hot?.ready) hot.ready(boot); else boot(hot?.data);
