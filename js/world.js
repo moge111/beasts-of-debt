@@ -42,11 +42,19 @@ class MapB {
 }
 const person = (id, x, y, look, scene, o = {}) => ({ k: 'npc', id, x, y, look, scene, dir: 'down', ...o });
 const LOOKS = {
-  roz: { skin: '#d99a6c', hair: '#b8402c', top: '#3f6a58', trim: '#e8c060', long: 1 }, bram: { skin: '#8a5a3c', hair: '#2a2028', top: '#7a8498', trim: '#4a6ab0', beard: '#2a2028' },
-  vesper: { skin: '#d8c8d0', hair: '#5a4a8a', top: '#3a2a4a', trim: '#a04fa8', long: 1, robe: 1 }, pike: { skin: '#eab898', hair: '#6a4a2a', top: '#3a3450', trim: '#b03040' },
-  hob: { skin: '#d8a078', hair: '#c8c0b0', top: '#8a6a42', beard: '#c8c0b0', hat: '#d8b860' }, elsie: { skin: '#e0a880', hair: '#d8a850', top: '#7a5a8a', long: 1 },
-  maren: { skin: '#6a4430', hair: '#e8e4dc', top: '#e8e4dc', trim: '#3f8fd6', long: 1, robe: 1 }, crane: { skin: '#f0c8a8', hair: '#2a2a38', top: '#8a2030', trim: '#d9a520' },
-  guard: { skin: '#e0b090', hair: '#4a3a30', top: '#8a2030', helm: 1 }, dame: { skin: '#c08a68', hair: '#4a2a3a', top: '#a04a5a', long: 1, robe: 1 }, local: { skin: '#d8a078', hair: '#7a5236', top: '#5a7a6a' }, clerk: { skin: '#e0b090', hair: '#8a5a3a', top: '#4a5a7a', trim: '#e8dcc0' }, merchant: { skin: '#a86a48', hair: '#3a2a20', top: '#a8602c', beard: '#3a2a20' },
+  roz: { skin: '#d99a6c', hair: '#b8402c', cut: 'long', top: '#3f6a58', trim: '#e8c060' },
+  bram: { skin: '#8a5a3c', hair: '#2a2028', cut: 'short', beard: '#2a2028', fit: 'plate', top: '#7a8498', trim: '#4a6ab0' },
+  vesper: { skin: '#d8c8d0', hair: '#7a68b0', cut: 'hood', cloth: '#4a3560', fit: 'robe', top: '#3a2a4a', trim: '#a04fa8' },
+  pike: { skin: '#eab898', hair: '#6a4a2a', cut: 'slick', top: '#3a3450', trim: '#c03848' },
+  hob: { skin: '#d8a078', hair: '#c8c0b0', cut: 'bald', beard: '#d0c8b8', hat: '#e0c060', fit: 'apron', cloth: '#7a9458', top: '#a07a4c' },
+  elsie: { skin: '#e0a880', hair: '#d8a850', cut: 'long', fit: 'dress', cloth: '#f0e6d0', top: '#7a5a8a', trim: '#5a3f6a' },
+  maren: { skin: '#6a4430', hair: '#c8c4c0', cut: 'hood', cloth: '#ece8e0', fit: 'robe', top: '#e0dcd4', trim: '#3f8fd6' },
+  crane: { skin: '#f0c8a8', hair: '#2a2a38', cut: 'slick', top: '#8a2030', trim: '#d9a520' },
+  guard: { skin: '#e0b090', hair: '#4a3a30', cut: 'helm', fit: 'plate', top: '#c03040', trim: '#8a2030' },
+  dame: { skin: '#c08a68', hair: '#4a2a3a', cut: 'long', fit: 'dress', cloth: '#f0e0c0', top: '#a04a5a', trim: '#6e2c40' },
+  local: { skin: '#d8a078', hair: '#7a5236', cut: 'messy', top: '#5a7a6a', trim: '#d8c8a0' },
+  clerk: { skin: '#e0b090', hair: '#8a5a3a', cut: 'short', top: '#4a5a7a', trim: '#e8dcc0' },
+  merchant: { skin: '#a86a48', hair: '#3a2a20', cut: 'bald', beard: '#3a2a20', fit: 'apron', cloth: '#e8d8b0', top: '#a8602c' },
 };
 const MAPS = {};
 const addMap = (id, w, h, base, theme, name, music, fn) => { const m = new MapB(id, w, h, base, theme, name, music); fn(m); MAPS[id] = m; };

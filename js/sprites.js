@@ -353,27 +353,84 @@ function facePic(id) {
   return null;
 }
 
-// Overworld people, 16x22.
+// Map people: 18x24 pixel layers (head, hair, outfit, legs) coloured per character, outlined, and cached. Side views are drawn facing left.
+// S/s skin, H/h/L hair, T/t/l top, R/r trim, P/p trousers, B belt, b/g boots, W/E eye, c blush, m mouth, F/f beard, X/x/Y metal, V/v/u hat or cloth
+const PEOPLE = {
+  headDown: [3, '....SSSSSSSSSS....|...SSSSSSSSSSSS...|...SSSSSSSSSSSS...|...SSSSSSSSSSSS...|...SSWESSSSWESS...|...SSEESSSSEESS...|...ScSSSssSSScS...|....SSSSmmSSSS....|.....ssssssss.....'],
+  headLeft: [3, '....SSSSSSSSSS....|...SSSSSSSSSSSS...|...SSSSSSSSSSSS...|...SSSSSSSSSSSS...|...SWESSSSSSSSs...|..SSEESSSSSSSSs...|...ScSSSSSSSSss...|....mmSSSSSSs.....|.....ssssssss.....'],
+  headUp: [3, '....SSSSSSSSSS....|...SSSSSSSSSSSS...|...SSSSSSSSSSSS...|...SSSSSSSSSSSS...|...SSSSSSSSSSSS...|...SSSSSSSSSSSS...|...sSSSSSSSSSSs...|....ssssssssss....|.....ssssssss.....'],
+  hair: {
+    short: { down: [0, '......LLHHHH......|....HLLLHHHHHH....|...HLLHHHHHHHHh...|..HHLHHHHHHHHHHh..|..HHHHHHHHHHHHHh..|..HHhHhSHHhSHHhh..|..Hh..........hh..|..h............h..'],
+      left: [0, '......LLHHHHH.....|....LLLHHHHHHHH...|...LLHHHHHHHHHHh..|...HHHHHHHHHHHHh..|...HHHHHHHHHHHHh..|...hShHHHHHHHHhh..|........HHHHHHhh..|.........HsSHHhh..|.........HSsHHh...|...........HHh....|............h.....'],
+      up: [0, '......LLHHHH......|....HLLLHHHHHH....|...HLLHHHHHHHHh...|..HHLHHHHHHHHHHh..|..HHHHHHHHHHHHHh..|..HHHHHHHHHHHHHh..|..HHHHHHHHHHHHhh..|..hHHHHHHHHHHHhh..|...hHHHHHHHHHhh...|....hhHhHHhHhh....'] },
+    long: { down: [0, '......LLHHHH......|....HLLLHHHHHH....|...HLLLHHHHHHHh...|..HHLLHHHHHHHHHh..|..HHLHHHHHHHHHHh..|..HHHhSSShHHHHhh..|..HHh......hHHhh..|..HH.........Hhh..|..HH..........hh..|..HH..........hh..|..HHh........hhh..|..HHh........hhh..|..hHh........hhh..|...hh........hh...|...h..........h...'],
+      left: [0, '......LLHHHHH.....|....LLLHHHHHHHH...|...LLLHHHHHHHHHh..|...LHHHHHHHHHHHh..|...HHHHHHHHHHHHh..|...hSShHHHHHHHhh..|........HHHHHHhh..|........HHHHHHhh..|.........HHHHHhh..|.........HHHHHhh..|.........HHHHHhh..|.........HHHHhhh..|..........HHHhhh..|..........hHHhh...|...........hhh....'],
+      up: [0, '......LLHHHH......|....HLLLHHHHHH....|...HLLLHHHHHHHh...|..HHLLHHHHHHHHHh..|..HHLHHHHHHHHHHh..|..HHHHHHHHHHHHHh..|..HHHHHHHHHHHHhh..|..HHHHHhHHHHhHhh..|..HHHHHhHHHHhHhh..|..HHHhHhHHhHhHhh..|..HHHhHHHHhHhHhh..|..HHHhHHHHhHhhhh..|..hHHhHHhHhHhhhh..|...hhHHhHHhhhhh...|....hh.hh.hhh.....'] },
+    messy: { down: [-1, '....H...HH...H....|...HHLLHHHH.HHH...|...HLLLHHHHHHHH...|..HHLLHHHHHHHHhhh.|.HHHLHHHHHHHHHHh..|..HHHHHHHHHHHHHhh.|..HhHHhHHSHHhHhh..|..HhhShS.ShS.hhh..|..h............h..'],
+      left: [-1, '....H..HH...H.....|...HHLLHHHHHHH.H..|...HLLLHHHHHHHHH..|..LLHHHHHHHHHHHhh.|..HHHHHHHHHHHHHh..|...HHhHHHHHHHHHhhh|...hSShHHHHHHHhh..|........hHHHHHhhh.|.........hsSHHhh..|..........SsHHhh..|............Hh....'],
+      up: [-1, '....H...HH...H....|...HHLLHHHH.HHH...|...HLLLHHHHHHHH...|..HHLLHHHHHHHHhhh.|.HHHLHHHHHHHHHHh..|..HHHHHHHHHHHHHhh.|..HHHHHHHHHHHHhhh.|.HHHHHHHHHHHHHhh..|..hHHHHHHHHHHhhh..|...hHhHHhHHhHh....|....h.hh.hh.h.....'] },
+    slick: { down: [0, '......LLHHHH......|....LLLHLHHHHH....|...HLLHHLHHHHHh...|...HLHHHHLHHHHh...|..HHh.......hHhh..|..Hh..........hh..|..h............h..'],
+      left: [0, '......LLHHHHH.....|....LLHLHHLHHHh...|...hHHHHLHHLHHHh..|......hHHHHHHHHh..|........HHHHHHhh..|.........HHHHHhh..|.........HHHHHhh..|.........HsSHHh...|..........SsHHHh..|............HHhh..|............hh....'],
+      up: [0, '......LLHHHH......|....LLHLHLHHHH....|...HLHHLHHLHHHh...|..HHLHHLHHLHHHHh..|..HHHHHHHHHHHHHh..|..HHHHHHHHHHHHHh..|..hHHHHHHHHHHHhh..|...hHHHHHHHHHhh...|....hhHHHHHHhh....|......hHHHHh......|.......hhhh.......'] },
+    bald: { down: [2, '.....LSSSSSSS.....|....LLSSSSSSSS....|..................|..................|..H............h..|..Hh..........hh..|..h............h..'],
+      left: [2, '.....LSSSSSSS.....|....LLSSSSSSSS....|..................|..................|...........HHHh...|...........HHHhh..|...........hHhh...'],
+      up: [2, '.....SSSSSSSS.....|....SSSSSSSSSS....|..................|..................|..HHHHHHHHHHHHHh..|..HHHHHHHHHHHHhh..|...hHhHhHhHhHhh...'] },
+  },
+  beard: { down: [8, '...F..........f...|...FF.FFFFFF.Ff...|...FFFFFmmFFFFf...|....FFFFFFFFFf....|.....fFFFFFff.....|.......ffff.......'], left: [8, '...........F......|..FFFF...FFF......|..FFmFFFFFFF......|...FFFFFFFFf......|...fFFFFFff.......|....ffff..........'] },
+  body: {
+    coat: { down: [12, '......TRssRT......|....lTTRssRTTt....|....lTTTRRTTTt....|....lTTTTrTTTt....|....lTTTTRTTTt....|....tBBBBRBBBB....|....lTTTTrTTTt....|....lTTtTTtTTt....|....TTtt..tttt....'],
+      left: [12, '......RsTTTt......|.....lTTTTTTt.....|.....RTTTTTTt.....|.....rTTTTTTt.....|.....RTTTTTTt.....|.....BBBBBBBB.....|.....lTTTTTTt.....|.....lTTTTtTt.....|.....TTTTttTTt....'],
+      up: [12, '......TTTTTT......|....lTTTTTTTTt....|....lTTTTTTTTt....|....lTTTTTTTTt....|....lTTTTTTTTt....|....BBBBBBBBBB....|....lTTTttTTTt....|....lTTTttTTTt....|....TTTt..tTtt....'] },
+    robe: { down: [12, '......TRssRT......|....lTTRRRRTTt....|....lTTTRRTTTt....|....lTTTRRTTTt....|....tTTTRRTTtt....|....RRRRRRRRRR....|....lTTTTTTTTt....|...lTTTtTTtTTTt...|...lTTTtTTtTTTt...|...lTTtTTTTtTTt...|...RRRRRRRRRRRr...'],
+      left: [12, '......RRTTTt......|.....lTTTTTTt.....|.....lTTTTTTt.....|.....lTTTTTTt.....|.....tTTTTTtt.....|.....RRRRRRRR.....|.....lTTTTTTt.....|....lTTtTTtTTt....|....lTTtTTtTTtt...|...lTTTtTTTtTTt...|...RRRRRRRRRRRr...'],
+      up: [12, '......TTTTTT......|....lTTTTTTTTt....|....lTTTTTTTTt....|....lTTTTTTTTt....|....tTTTTTTTtt....|....RRRRRRRRRR....|....lTTTTTTTTt....|...lTTTtTTtTTTt...|...lTTTtTTtTTTt...|...lTTtTTTTtTTt...|...RRRRRRRRRRRr...'] },
+    dress: { down: [12, '......RssssR......|....lTTRssRTTt....|....lTTTRRTTTt....|....tTTTTTTTtt....|.....RRRRRRRR.....|....lTVVVVVVTt....|....lTVVVVVVTt....|...lTTVVVVvVTTt...|...lTTVVVvvVTTt...|...tTTtVvvvtTtt...|.....ttttttt......'],
+      left: [12, '......ssTTTt......|.....RTTTTTTt.....|.....lTTTTTTt.....|.....tTTTTTtt.....|......RRRRRR......|.....VTTTTTTt.....|.....VVTTTTTt.....|....VVVTTtTTTt....|....VVvTTtTTTtt...|....vvvTtTTTttt...|.....tttttttt.....'],
+      up: [12, '......TTTTTT......|....lTTTTTTTTt....|....lTTTTTTTTt....|....tTTTTTTTtt....|.....RRRRRRRR.....|....lTTTVVTTTt....|....lTTVTTVTTt....|...lTTTtTTtTTTt...|...lTTTtTTtTTTt...|...tTTtTTTTtTtt...|.....ttttttt......'] },
+    plate: { down: [12, '......XRRRRx......|...YXXRRRRRRXXx...|...YXXYXXXXxXXx...|....xYXXXXXXx.....|....xYXXXXXXx.....|....BBBBYYBBBB....|....RRRRxxRRRr....|....RRRr..RRrr....|....Xx......xx....'],
+      left: [12, '......RRRXXx......|.....YXXYXXXx.....|.....YXXYXXXx.....|.....YXXXXXXx.....|.....YXXXXXXx.....|.....BBBBBBBB.....|.....RRRRRRRr.....|.....RRRRRrrr.....|......Xx..xx......'],
+      up: [12, '......XRRRRx......|...YXXRRRRRRXXx...|...YXRRRRRRRRXx...|....xRRRRRRRr.....|....RRRRRRRRRr....|....RRRRRRRRRr....|....RRRRRRRRRr....|....RRrRRRRrRr....|....rrr.rr.rrr....'] },
+    apron: { down: [12, '......TRssRT......|....lTTVTTVTTt....|....lTTVVVVTTt....|....lTTVVVVTTt....|....tBBVVVVBBt....|....lTVVVVVVTt....|....lTVVVVVvTt....|....lTVvVVvvTt....|.....PVVVvvvp.....'],
+      left: [12, '......RsTTTt......|.....VTTTTTTt.....|.....VVTTTTTt.....|.....VVTTTTTt.....|.....VVBBBBBB.....|.....VVTTTTTt.....|.....VVTTTTTt.....|.....VvvTTTtt.....|......vvPPpp......'],
+      up: [12, '......TTTTTT......|....lTVTTTTVTt....|....lTTVTTVTTt....|....lTTTVVTTTt....|....tBBBVVBBBt....|....lTTTTTTTTt....|....lTTTTTTTTt....|....lTTtTTtTTt....|.....PPpppPpp.....'] },
+  },
+  legs: { stand: [20, '.....PPP..ppp.....|.....PPP..ppp.....|.....bgb..bgb.....|.....bbb..bbb.....'], step: [20, '.....PPP..ppp.....|.....PPP..bgb.....|.....bgb..bbb.....|.....bbb..........'],
+    sideStand: [20, '......PPPPpp......|......PPPPpp......|.....gbbbbbb......|.....bbbbbbb......'], sideStep: [20, '.....PPPPppp......|....PPP...ppp.....|...gbb.....bbb....|...bbb......bb....'], sidePass: [20, '......PPPPp.......|......PPPP........|.....gbbbb........|.....bbbb.........'] },
+  hat: { down: [-2, '......uVVVVv......|.....uVVVVVVv.....|.....uVVVVVVv.....|.....RRRRRRRR.....|..uVVVVVVVVVVVVv..|.uVVVVVVVVVVVVVVv.|...vvvvvvvvvvvv...'] },
+  helm: { down: [-3, '........TT........|.......TTTt.......|........Tt........|.....YXXXXXXx.....|...YYXXXXXXXXXx...|...YXXXXXXXXXXx...|..YXXXXXXXXXXXXx..|..YXXXXXxxXXXXXx..|..xxxxxxXxxxxxxx..|..Xx....Xx....Xx..|..Xx....xx....Xx..|..Xx..........Xx..|...x..........x...'],
+    left: [-3, '........TTT.......|.......TTTTt......|........TTt.......|.....YXXXXXXx.....|...YYXXXXXXXXXx...|...YXXXXXXXXXXXx..|...XXXXXXXXXXXXx..|...XXXXXXXXXXXXx..|...xxxxxxxxxxxxx..|..........XXXXxx..|..........XXXXxx..|..........XXXXx...|...........XXx....'],
+    up: [-3, '........TT........|.......TTTt.......|........Tt........|.....YXXXXXXx.....|...YYXXXXXXXXXx...|...YXXXXXXXXXXx...|..YXXXXXXXXXXXXx..|..YXXXXXXXXXXXXx..|..YXXXXXXXXXXXXx..|..XXXXXXXXXXXXxx..|..XXXXXXXXXXXxxx..|...xXXXXXXXXxxx...|....xxxxxxxxxx....'] },
+  hood: { down: [-1, '.......uVVV.......|.....uuVVVVVV.....|...uuVVVVVVVVVv...|..uVVVVVVVVVVVVv..|..uVVVvvvvvvVVVv..|.uVVvHHHHHHHHvVVv.|.uVvhHhHSHHhHhvVv.|.uVvHh......hHvVv.|.uVvH........hvVv.|.uVVv........vVvv.|..uVv........vVv..|..uVVv......vVvv..|...uVVv....vVvv...|....uVVv..vVvv....'],
+    left: [-1, '.......uVVVV......|.....uuVVVVVVV....|...uuVVVVVVVVVVv..|...uVVVVVVVVVVVVv.|...vvvvvVVVVVVVVv.|...HHHHhvVVVVVVVv.|...hHSHHhvVVVVVVvv|.......hHvVVVVVvv.|........hvVVVVVvv.|........hvVVVVvvv.|.........vVVVVvv..|........vVVVVvvv..|......vVVVVVVvv...|......vVVVVVvv....'],
+    up: [-1, '.......uVVV.......|.....uuVVVVVV.....|...uuVVVVVVVVVv...|..uVVVVVVVVVVVVv..|..uVVVVVVVVVVVVv..|.uVVVVVVVVVVVVVVv.|.uVVVVVVVVVVVVVVv.|.uVVVVVVvVVVVVVVv.|.uVVVVVVvVVVVVVvv.|.uVVVVVVvVVVVVVvv.|..uVVVVVvVVVVVvv..|..uVVVVVvVVVVvvv..|...vVVVVvVVVvvv...|....vvvvvvvvvv....'] },
+};
+const personCache = {};
+function personSprite(o, dir, step) {
+  const key = [o.skin, o.hair, o.cut, o.top, o.trim, o.fit, o.cloth, dir, step].join();
+  if (personCache[key]) return personCache[key];
+  const view = dir === 'right' ? 'left' : dir, side = view === 'left', W = 20, H = 32, px = new Array(W * H).fill(null), D = PEOPLE;
+  const shade = (c, a = .34) => mix(c, '#2a1038', a), lit = (c, a = .3) => mix(c, '#fff0c0', a), legs = o.legs || '#4a3f58', trim = o.trim || lit(o.top, .45), cloth = o.cloth || '#e8dcc0', beard = o.beard || o.hair;
+  const C = { S: o.skin, s: mix(o.skin, '#7a2a40', .3), c: mix(o.skin, '#e0405a', .3), m: mix(o.skin, '#7a2030', .42), W: '#fff8ea', E: '#2a1830', H: o.hair, h: shade(o.hair), L: lit(o.hair), F: beard, f: shade(beard), T: o.top, t: shade(o.top), l: lit(o.top, .22), R: trim, r: shade(trim), P: legs, p: shade(legs), B: '#4a2c24', b: '#38242c', g: '#6e4c48', X: '#a4a9ba', x: '#6d7186', Y: '#e2e6f0', V: cloth, v: shade(cloth, .28), u: lit(cloth, .5) };
+  const put = (layer, dy = 0, flip = 0) => layer[1].split('|').forEach((row, j) => { for (let i = 0; i < 18; i++) { const k = row[flip ? 17 - i : i], y = layer[0] + j + dy + 5; if (k !== '.' && k && y >= 0 && y < H) px[y * W + i + 1] = C[k]; } });
+  const bob = step % 2 ? -1 : 0, fit = D.body[o.fit || 'coat'], skirt = o.fit === 'robe' || o.fit === 'dress';
+  put(side ? (step === 1 ? D.legs.sideStep : step === 3 ? D.legs.sidePass : D.legs.sideStand) : step % 2 ? D.legs.step : D.legs.stand, 0, step === 3);
+  const arm = (x, y, n, a, b) => { for (let j = 0; j < n; j++) { px[(y + j + 5) * W + x + 1] = j > n - 2 ? C.S : C[a]; px[(y + j + 5) * W + x + 2] = j > n - 2 ? C.s : C[b]; } };
+  const plate = o.fit === 'plate', [a1, a2] = plate ? ['X', 'x'] : ['T', 't'];
+  if (!side) { arm(2, 13 + bob, step === 1 ? 5 : 6, plate ? 'Y' : 'l', a1); arm(14, 13 + bob, step === 3 ? 5 : 6, a1, a2); }
+  put(fit[view], bob); if (skirt && bob) put([fit[view][0] + 10, fit[view][1].split('|')[10]]);
+  if (side) { const s = step === 1 ? -1 : step === 3 ? 1 : 0; for (let j = 0; j < 6; j++) { const x = 8 + Math.round(s * j / 3); for (let i = 0; i < 3; i++) px[(14 + bob + j + 5) * W + x + i + 1] = j === 5 ? (i < 2 ? C.S : C.s) : C[i === 0 ? (plate ? 'Y' : 'l') : i === 1 ? a1 : a2]; if (j < 5) px[(14 + bob + j + 5) * W + x + 4] = C[a2]; } }
+  put(D['head' + view[0].toUpperCase() + view.slice(1)], bob);
+  if (o.cut === 'hood' || o.cut === 'helm') put(D[o.cut][view], bob); else put(D.hair[o.cut || (o.long ? 'long' : 'short')][view], bob);
+  if (o.beard && view !== 'up') put(D.beard[view], bob);
+  if (o.hat) { C.V = o.hat; C.v = shade(o.hat, .3); C.u = lit(o.hat, .5); C.R = '#a83a3a'; put(D.hat.down, bob); }
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), at = (i, j) => i >= 0 && j >= 0 && i < W && j < H ? px[j * W + i] : null; if (dir === 'right') { g.translate(W, 0); g.scale(-1, 1); }
+  for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const v = at(i, j) || ((at(i - 1, j) || at(i + 1, j) || at(i, j - 1) || at(i, j + 1)) ? OUT : null); if (v) { g.fillStyle = v; g.fillRect(i, j, 1, 1); } }
+  return personCache[key] = c;
+}
+// x, y is the top left of a 16x22 box; the feet land on its bottom edge.
 function drawPerson(g, x, y, o, dir, step) {
-  const R = (a, b, w, h, c) => { g.fillStyle = c; g.fillRect(x + a, y + b, w, h); };
-  const sk = o.skin, h = o.hair, t = o.top, l = o.legs || '#4a3a48', d = c => mix(c, OUT, .35), b = step % 2, up = dir === 'up', side = dir === 'left' || dir === 'right', f = dir === 'left' ? -1 : 1;
-  g.fillStyle = 'rgba(20,10,30,.28)'; g.beginPath(); g.ellipse(x + 8, y + 21, 6, 2, 0, 0, 7); g.fill();
-  y -= b;
-  const lf = step === 1 ? 1 : 0, rf = step === 3 ? 1 : 0;
-  R(4, 16, 8, 5, OUT); R(5, 16, 3, 4 + b - lf, l); R(8, 16, 3, 4 + b - rf, d(l));
-  if (o.robe) { R(3, 13, 10, 7, OUT); R(4, 13, 8, 6, t); R(4, 18, 8, 1, o.trim || d(t)); }
-  R(3, 9, 10, 8, OUT); R(4, 10, 8, 6, t); R(4, 14, 8, 2, d(t)); if (!up) R(side ? 7 + f : 7, 10, 2, 5, o.trim || d(t));
-  R(2, 10, 2, 5, OUT); R(12, 10, 2, 5, OUT); R(3, 10 + lf, 1, 4, t); R(12, 10 + rf, 1, 4, d(t)); R(3, 14, 1, 1, sk); R(12, 14, 1, 1, sk);
-  R(3, 0, 10, 10, OUT); R(2, 2, 12, 6, OUT); R(4, 1, 8, 8, sk); R(3, 3, 10, 4, sk);
-  if (up) { R(3, 1, 10, 7, h); R(4, 8, 8, 1, d(h)); }
-  else {
-    R(3, 1, 10, 3, h); R(4, 1, 4, 1, mix(h, '#fff0c0', .3));
-    if (side) { R(dir === 'left' ? 9 : 3, 2, 4, o.long ? 8 : 5, h); R(dir === 'left' ? 4 : 10, 5, 2, 2, OUT); }
-    else { R(3, 3, 1, o.long ? 7 : 3, h); R(12, 3, 1, o.long ? 7 : 3, h); R(5, 5, 2, 2, OUT); R(9, 5, 2, 2, OUT); }
-    if (o.beard) { R(4, 7, 8, 2, o.beard); R(6, 7, 4, 1, d(o.beard)); }
-  }
-  if (o.hat) { R(1, 2, 14, 2, OUT); R(2, 2, 12, 1, o.hat); R(4, -2, 8, 4, OUT); R(5, -1, 6, 3, o.hat); }
-  if (o.helm) { R(3, 0, 10, 4, '#a8acb8'); R(4, 0, 8, 1, '#e0e4ec'); R(7, -2, 2, 2, o.top); }
+  g.fillStyle = 'rgba(20,10,30,.28)'; g.beginPath(); g.ellipse(x + 8, y + 21, 7, 2.2, 0, 0, 7); g.fill();
+  g.drawImage(personSprite(o, dir, step), x - 2, y - 8);
 }
 
 // 11x11 icons for move types and battle actions
