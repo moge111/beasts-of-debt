@@ -395,7 +395,7 @@ const PEOPLE = {
       up: [12, '......TTTTTT......|....lTVTTTTVTt....|....lTTVTTVTTt....|....lTTTVVTTTt....|....tBBBVVBBBt....|....lTTTTTTTTt....|....lTTTTTTTTt....|....lTTtTTtTTt....|.....PPpppPpp.....'] },
   },
   legs: { stand: [20, '.....PPP..ppp.....|.....PPP..ppp.....|.....bgb..bgb.....|.....bbb..bbb.....'], step: [20, '.....PPP..ppp.....|.....PPP..bgb.....|.....bgb..bbb.....|.....bbb..........'],
-    sideStand: [20, '......PPPPpp......|......PPPPpp......|.....gbbbbbb......|.....bbbbbbb......'], sideStep: [20, '.....PPPPppp......|....PPP...ppp.....|...gbb.....bbb....|...bbb......bb....'], sidePass: [20, '......PPPPp.......|......PPPP........|.....gbbbb........|.....bbbb.........'] },
+    sideStand: [20, '......PPPPpp......|......PPPPpp......|.....gbbbbbb......|.....bbbbbbb......'], sideStep: [20, '.....PPPPppp......|....PPP...ppp.....|...gbb.....bbb....|...bbb......bb....'], sideStep2: [20, '.....ppppPPP......|....ppp...PPP.....|...bbb.....gbb....|...bb......bbb....'] },
   hat: { down: [-2, '......uVVVVv......|.....uVVVVVVv.....|.....uVVVVVVv.....|.....RRRRRRRR.....|..uVVVVVVVVVVVVv..|.uVVVVVVVVVVVVVVv.|...vvvvvvvvvvvv...'] },
   helm: { down: [-3, '........TT........|.......TTTt.......|........Tt........|.....YXXXXXXx.....|...YYXXXXXXXXXx...|...YXXXXXXXXXXx...|..YXXXXXXXXXXXXx..|..YXXXXXxxXXXXXx..|..xxxxxxXxxxxxxx..|..Xx....Xx....Xx..|..Xx....xx....Xx..|..Xx..........Xx..|...x..........x...'],
     left: [-3, '........TTT.......|.......TTTTt......|........TTt.......|.....YXXXXXXx.....|...YYXXXXXXXXXx...|...YXXXXXXXXXXXx..|...XXXXXXXXXXXXx..|...XXXXXXXXXXXXx..|...xxxxxxxxxxxxx..|..........XXXXxx..|..........XXXXxx..|..........XXXXx...|...........XXx....'],
@@ -412,24 +412,24 @@ function personSprite(o, dir, step) {
   const shade = (c, a = .34) => mix(c, '#2a1038', a), lit = (c, a = .3) => mix(c, '#fff0c0', a), legs = o.legs || '#4a3f58', trim = o.trim || lit(o.top, .45), cloth = o.cloth || '#e8dcc0', beard = o.beard || o.hair;
   const C = { S: o.skin, s: mix(o.skin, '#7a2a40', .3), c: mix(o.skin, '#e0405a', .3), m: mix(o.skin, '#7a2030', .42), W: '#fff8ea', E: '#2a1830', H: o.hair, h: shade(o.hair), L: lit(o.hair), F: beard, f: shade(beard), T: o.top, t: shade(o.top), l: lit(o.top, .22), R: trim, r: shade(trim), P: legs, p: shade(legs), B: '#4a2c24', b: '#38242c', g: '#6e4c48', X: '#a4a9ba', x: '#6d7186', Y: '#e2e6f0', V: cloth, v: shade(cloth, .28), u: lit(cloth, .5) };
   const put = (layer, dy = 0, flip = 0) => layer[1].split('|').forEach((row, j) => { for (let i = 0; i < 18; i++) { const k = row[flip ? 17 - i : i], y = layer[0] + j + dy + 5; if (k !== '.' && k && y >= 0 && y < H) px[y * W + i + 1] = C[k]; } });
-  const bob = step % 2 ? -1 : 0, fit = D.body[o.fit || 'coat'], skirt = o.fit === 'robe' || o.fit === 'dress';
-  put(side ? (step === 1 ? D.legs.sideStep : step === 3 ? D.legs.sidePass : D.legs.sideStand) : step % 2 ? D.legs.step : D.legs.stand, 0, step === 3);
+  const fit = D.body[o.fit || 'coat'];
+  put(side ? (step === 1 ? D.legs.sideStep : step === 3 ? D.legs.sideStep2 : D.legs.sideStand) : step % 2 ? D.legs.step : D.legs.stand, 0, step === 3);
   const arm = (x, y, n, a, b) => { for (let j = 0; j < n; j++) { px[(y + j + 5) * W + x + 1] = j > n - 2 ? C.S : C[a]; px[(y + j + 5) * W + x + 2] = j > n - 2 ? C.s : C[b]; } };
   const plate = o.fit === 'plate', [a1, a2] = plate ? ['X', 'x'] : ['T', 't'];
-  if (!side) { arm(2, 13 + bob, step === 1 ? 5 : 6, plate ? 'Y' : 'l', a1); arm(14, 13 + bob, step === 3 ? 5 : 6, a1, a2); }
-  put(fit[view], bob); if (skirt && bob) put([fit[view][0] + 10, fit[view][1].split('|')[10]]);
-  if (side) { const s = step === 1 ? -1 : step === 3 ? 1 : 0; for (let j = 0; j < 6; j++) { const x = 8 + Math.round(s * j / 3); for (let i = 0; i < 3; i++) px[(14 + bob + j + 5) * W + x + i + 1] = j === 5 ? (i < 2 ? C.S : C.s) : C[i === 0 ? (plate ? 'Y' : 'l') : i === 1 ? a1 : a2]; if (j < 5) px[(14 + bob + j + 5) * W + x + 4] = C[a2]; } }
-  put(D['head' + view[0].toUpperCase() + view.slice(1)], bob);
-  if (o.cut === 'hood' || o.cut === 'helm') put(D[o.cut][view], bob); else put(D.hair[o.cut || (o.long ? 'long' : 'short')][view], bob);
-  if (o.beard && view !== 'up') put(D.beard[view], bob);
-  if (o.hat) { C.V = o.hat; C.v = shade(o.hat, .3); C.u = lit(o.hat, .5); C.R = '#a83a3a'; put(D.hat.down, bob); }
+  if (!side) { arm(2, 13, step === 1 ? 5 : 6, plate ? 'Y' : 'l', a1); arm(14, 13, step === 3 ? 5 : 6, a1, a2); }
+  put(fit[view]);
+  if (side) { const s = step === 1 ? -1 : step === 3 ? 1 : 0; for (let j = 0; j < 6; j++) { const x = 8 + Math.round(s * j / 3); for (let i = 0; i < 3; i++) px[(14 + j + 5) * W + x + i + 1] = j === 5 ? (i < 2 ? C.S : C.s) : C[i === 0 ? (plate ? 'Y' : 'l') : i === 1 ? a1 : a2]; if (j < 5) px[(14 + j + 5) * W + x + 4] = C[a2]; } }
+  put(D['head' + view[0].toUpperCase() + view.slice(1)]);
+  if (o.cut === 'hood' || o.cut === 'helm') put(D[o.cut][view]); else put(D.hair[o.cut || (o.long ? 'long' : 'short')][view]);
+  if (o.beard && view !== 'up') put(D.beard[view]);
+  if (o.hat) { C.V = o.hat; C.v = shade(o.hat, .3); C.u = lit(o.hat, .5); C.R = '#a83a3a'; put(D.hat.down); }
   const c = document.createElement('canvas'); c.width = W; c.height = H; const g = c.getContext('2d'), at = (i, j) => i >= 0 && j >= 0 && i < W && j < H ? px[j * W + i] : null; if (dir === 'right') { g.translate(W, 0); g.scale(-1, 1); }
   for (let j = 0; j < H; j++) for (let i = 0; i < W; i++) { const v = at(i, j) || ((at(i - 1, j) || at(i + 1, j) || at(i, j - 1) || at(i, j + 1)) ? OUT : null); if (v) { g.fillStyle = v; g.fillRect(i, j, 1, 1); } }
   return personCache[key] = c;
 }
 // x, y is the top left of a 16x22 box; the feet land on its bottom edge.
 function drawPerson(g, x, y, o, dir, step) {
-  g.fillStyle = 'rgba(20,10,30,.28)'; g.beginPath(); g.ellipse(x + 8, y + 21, 7, 2.2, 0, 0, 7); g.fill();
+  g.fillStyle = 'rgba(20,10,30,.28)'; for (const [a, b, w] of [[3, 19, 10], [1, 20, 14], [1, 21, 14], [3, 22, 10]]) g.fillRect(x + a, y + b, w, 1);
   g.drawImage(personSprite(o, dir, step), x - 2, y - 8);
 }
 

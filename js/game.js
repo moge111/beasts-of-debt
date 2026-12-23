@@ -90,11 +90,13 @@ function touchFoe(f) {
 }
 function update(dt) {
   if (!G.on) return; G.time += dt;
-  if (P.t < 1) { P.t = Math.min(1, P.t + dt / .15); P.px = P.fx + (G.x - P.fx) * P.t; P.py = P.fy + (G.y - P.fy) * P.t; if (P.t === 1 && !UI.busy) arrived(); }
+  let spare = 0; const place = () => { P.px = P.fx + (G.x - P.fx) * P.t; P.py = P.fy + (G.y - P.fy) * P.t; };
+  if (P.t < 1) { P.t += dt / .15; if (P.t > .999) { spare = Math.max(0, P.t - 1); P.t = 1; } place(); if (P.t === 1 && !UI.busy) arrived(); }
   for (const f of foes) if (f.t < 1) { f.t = Math.min(1, f.t + dt / f.sp); f.px = f.fx + (f.x - f.fx) * f.t; f.py = f.fy + (f.y - f.fy) * f.t; }
   if (UI.busy || Bat.on) return;
   P.safe -= dt;
-  if (P.t === 1) { const d = keys.values().next().value || tapped; tapped = null; if (d) tryMove(d); }
+  if (P.t === 1) { const d = keys.values().next().value || tapped; tapped = null; if (d) tryMove(d); if (P.t === 0) { P.t = Math.min(.9, spare); place(); } } // time left over from the last tile keeps the pace even
+ 
   if (UI.busy || !G.party.length) return;
   for (const f of foes) {
     f.stun -= dt; f.cd -= dt; const dx = G.x - f.x, dy = G.y - f.y, far = Math.abs(dx) + Math.abs(dy);
@@ -111,8 +113,11 @@ function update(dt) {
 function resize() {
   const W = View.W = innerWidth, H = View.H = innerHeight; View.split = W > H && H <= 700 && W <= 1000; document.body.classList.toggle('split', View.split); stopKeys(); Bat.top = 0; $('cmds').style.minHeight = '';
   View.s = Math.max(2, Math.round(Math.min(W / 210, H / 190)));
-  View.w = Math.ceil(W / View.s); View.h = Math.ceil(H / View.s); cv.width = View.w; cv.height = View.h; cv.style.width = View.w * View.s + 'px'; cv.style.height = View.h * View.s + 'px'; cx.imageSmoothingEnabled = false;
+  View.w = Math.ceil(W / View.s); View.h = Math.ceil(H / View.s); setDetail(1); cv.style.width = View.w * View.s + 'px'; cv.style.height = View.h * View.s + 'px';
 }
+// How many canvas pixels each art pixel gets. More than 1 lets the map scroll in steps smaller than an art pixel.
+function setDetail(k) { cv.width = View.w * k; cv.height = View.h * k; cx.setTransform(k, 0, 0, k, 0, 0); cx.imageSmoothingEnabled = false; }
+function needDetail(k) { if (cv.width !== View.w * k) setDetail(k); }
 // Safari keeps old button heights when their width changes, so rebuild their boxes
 let cmdsWidth = 0;
 function refitCommands() {
@@ -122,9 +127,9 @@ function refitCommands() {
 }
 const lightCv = document.createElement('canvas');
 function drawWorld(now) {
-  const m = map(), th = THEMES[m.theme], { w, h } = View, bob = Math.sin(now / 300);
+  needDetail(View.s); const m = map(), th = THEMES[m.theme], { w, h } = View, bob = Math.sin(now / 300), snap = v => Math.round(v * View.s) / View.s, heroX = snap(P.px * T), heroY = snap(P.py * T);
   const clampCam = (c, view, size) => size <= view ? (size - view) / 2 : Math.max(0, Math.min(size - view, c));
-  let X = Math.round(clampCam(P.px * T + 8 - w / 2, w, m.w * T)), Y = Math.round(clampCam(P.py * T + 8 - h / 2, h, m.h * T));
+  let X = clampCam(heroX + 8 - (w >> 1), w, m.w * T), Y = clampCam(heroY + 8 - (h >> 1), h, m.h * T);
   if (View.shake > .5) { X += Math.round((Math.random() - .5) * View.shake); Y += Math.round((Math.random() - .5) * View.shake); }
   cx.fillStyle = OUT; cx.fillRect(0, 0, w, h); cx.drawImage(View.ground, -X, -Y);
   const x0 = Math.floor(X / T) - 2, x1 = x0 + Math.ceil(w / T) + 4, y0 = Math.floor(Y / T) - 1, y1 = y0 + Math.ceil(h / T) + 5;
@@ -133,22 +138,23 @@ function drawWorld(now) {
   const q = [], prop = (kind, x, y, v, z = 0) => q.push([y * T + 15 + z, () => { const c = propArt(kind, m.theme, v); cx.drawImage(c, x * T - X - 13, y * T - Y - 25); }]);
   for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const v = m.at(x, y); if (v === 'T' && x >= 0 && y >= 0 && x < m.w && y < m.h) prop('tree', x, y, (x * 7 + y * 13) % 3); const d = m.deco[x + ',' + y]; if (d) { if (d.kind === 'flower') { const c = th.flora[(x + y * 3) % th.flora.length]; cx.fillStyle = mix(th.g, '#20304a', .35); cx.fillRect(x * T - X + 7, y * T - Y + 8, 1, 4); cx.fillStyle = c; cx.fillRect(x * T - X + 6, y * T - Y + 6, 3, 1); cx.fillRect(x * T - X + 7, y * T - Y + 5, 1, 3); } else if (d.kind === 'reed') { cx.fillStyle = '#8aa05a'; for (let i = 0; i < 3; i++) cx.fillRect(x * T - X + 4 + i * 3, y * T - Y + 5 + i % 2 * 2, 1, 8); } else if (d.kind === 'bone') { cx.fillStyle = '#e0d4b8'; cx.fillRect(x * T - X + 5, y * T - Y + 9, 6, 1); cx.fillRect(x * T - X + 4, y * T - Y + 8, 1, 3); cx.fillRect(x * T - X + 11, y * T - Y + 8, 1, 3); } else prop(d.kind, x, y, (x + y) % 3); } }
   for (const H of m.houses) q.push([(H.y + H.h) * T - 1, () => { const c = houseArt(H, m.theme); cx.drawImage(c, H.x * T - X - 4, (H.y + H.h) * T - Y - c.height); }]);
-  const lights = [[P.px * T + 8 - X, P.py * T + 6 - Y, 58]];
+  const lights = [[heroX + 8 - X, heroY + 6 - Y, 58]];
   for (const e of m.ents) {
     if (!active(e) || e.k === 'foe' || e.k === 'door' || e.k === 'trigger' || e.x < x0 - 3 || e.x > x1 + 3 || e.y < y0 - 3 || e.y > y1 + 3) continue;
     const lit = e.light || (e.k === 'shrine' ? 2.6 : 0); if (lit) lights.push([e.x * T + 8 - X, e.y * T + 2 - Y, lit * 15 + bob * 2]);
-    if (e.k === 'npc') { if (e.beast) q.push([e.y * T + 15, () => { const c = beastSprite(e.beast, e.big ? 1.3 : .72); cx.drawImage(c, Math.round(e.x * T + 8 - X - c.width / 2), Math.round(e.y * T + 18 - Y - c.height + (e.big ? 0 : bob))); }]), lights.push([e.x * T + 8 - X, e.y * T - Y, e.big ? 80 : 44]); else q.push([e.y * T + 15, () => drawPerson(cx, e.x * T - X, e.y * T - Y - 7, LOOKS[e.look], e.face || e.dir, 0)]); }
+    if (e.k === 'npc') { if (e.beast) q.push([e.y * T + 15, () => { const c = beastSprite(e.beast, e.big ? 1.3 : .72); cx.drawImage(c, e.x * T + 8 - X - Math.floor(c.width / 2), e.y * T + 18 - Y - c.height + (e.big ? 0 : Math.round(bob))); }]), lights.push([e.x * T + 8 - X, e.y * T - Y, e.big ? 80 : 44]); else q.push([e.y * T + 15, () => drawPerson(cx, e.x * T - X, e.y * T - Y - 7, LOOKS[e.look], e.face || e.dir, 0)]); }
     else prop({ shrine: 'shrine', sign: 'sign', chest: G.chests[e.id] ? 'chestopen' : 'chest' }[e.k] || e.art, e.x, e.y, 0);
   }
-  for (const f of foes) q.push([f.py * T + 15, () => { if (f.stun > 0 && Math.floor(now / 120) % 2) return; const c = beastSprite(f.e.sp, .42), x = Math.round(f.px * T + 8 - X - c.width / 2), y = Math.round(f.py * T + 16 - Y - c.height + Math.abs(Math.sin(now / 200 + f.e.x)) * -2); cx.fillStyle = 'rgba(20,10,30,.28)'; cx.fillRect(x + 6, Math.round(f.py * T + 14 - Y), c.width - 12, 2); cx.drawImage(c, x, y); if (f.e.pack.length) { cx.fillStyle = '#b22f3c'; for (let i = 0; i <= f.e.pack.length; i++) cx.fillRect(x + c.width / 2 - 3 + i * 4, y - 4, 3, 3); } if (f.alert > 0) { f.alert -= .016; cx.fillStyle = OUT; cx.fillRect(x + c.width / 2 - 2, y - 13, 5, 10); cx.fillStyle = '#ffd84a'; cx.fillRect(x + c.width / 2 - 1, y - 12, 3, 5); cx.fillRect(x + c.width / 2 - 1, y - 6, 3, 2); } }]);
-  if (G.ally && P.ally) { const { from: f, to: t, dir } = P.ally, ax = f[0] + (t[0] - f[0]) * P.t, ay = f[1] + (t[1] - f[1]) * P.t; q.push([ay * T + 14, () => drawPerson(cx, Math.round(ax * T - X), Math.round(ay * T - Y - 7), LOOKS[G.ally], dir, P.t < 1 ? Math.floor(now / 110) % 4 : 0)]); }
-  q.push([P.py * T + 15, () => drawPerson(cx, Math.round(P.px * T - X), Math.round(P.py * T - Y - 7), HEROES[G.look], G.dir, P.t < 1 ? Math.floor(now / 100) % 4 : 0)]);
+  for (const f of foes) q.push([f.py * T + 15, () => { if (f.stun > 0 && Math.floor(now / 120) % 2) return; const c = beastSprite(f.e.sp, .42), x = snap(f.px * T) + 8 - X - Math.floor(c.width / 2), y = snap(f.py * T) + 16 - Y - c.height + Math.round(Math.abs(Math.sin(now / 200 + f.e.x)) * -2); cx.fillStyle = 'rgba(20,10,30,.28)'; cx.fillRect(x + 6, snap(f.py * T) + 14 - Y, c.width - 12, 2); cx.drawImage(c, x, y); if (f.e.pack.length) { cx.fillStyle = '#b22f3c'; for (let i = 0; i <= f.e.pack.length; i++) cx.fillRect(x + c.width / 2 - 3 + i * 4, y - 4, 3, 3); } if (f.alert > 0) { f.alert -= .016; cx.fillStyle = OUT; cx.fillRect(x + c.width / 2 - 2, y - 13, 5, 10); cx.fillStyle = '#ffd84a'; cx.fillRect(x + c.width / 2 - 1, y - 12, 3, 5); cx.fillRect(x + c.width / 2 - 1, y - 6, 3, 2); } }]);
+  const stride = P.t < 1 ? Math.floor((P.step + P.t) * 1.25) % 4 : 0; // legs move with the ground covered
+  if (G.ally && P.ally) { const { from: f, to: t, dir } = P.ally, ax = f[0] + (t[0] - f[0]) * P.t, ay = f[1] + (t[1] - f[1]) * P.t; q.push([ay * T + 14, () => drawPerson(cx, snap(ax * T) - X, snap(ay * T) - Y - 7, LOOKS[G.ally], dir, stride)]); }
+  q.push([P.py * T + 15, () => drawPerson(cx, heroX - X, heroY - Y - 7, HEROES[G.look], G.dir, stride)]);
   q.sort((a, b) => a[0] - b[0]).forEach(e => e[1]());
   if (th.dark) {
-    if (lightCv.width !== w || lightCv.height !== h) { lightCv.width = w; lightCv.height = h; }
-    const g = lightCv.getContext('2d'); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.fillStyle = `rgba(18,10,40,${th.dark})`; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-out';
-    for (const [x, y, r] of lights) for (const [k, a] of [[1, .35], [.72, .45], [.45, .7]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.beginPath(); g.arc(Math.round(x), Math.round(y), r * k, 0, 7); g.fill(); }
-    cx.drawImage(lightCv, 0, 0);
+    const s = View.s; if (lightCv.width !== w * s || lightCv.height !== h * s) { lightCv.width = w * s; lightCv.height = h * s; }
+    const g = lightCv.getContext('2d'); g.setTransform(s, 0, 0, s, 0, 0); g.globalCompositeOperation = 'source-over'; g.clearRect(0, 0, w, h); g.fillStyle = `rgba(18,10,40,${th.dark})`; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-out';
+    for (const [x, y, r] of lights) for (const [k, a] of [[1, .35], [.72, .45], [.45, .7]]) { g.fillStyle = `rgba(0,0,0,${a})`; g.beginPath(); g.arc(x, y, r * k, 0, 7); g.fill(); }
+    cx.drawImage(lightCv, 0, 0, w, h);
   }
   cx.fillStyle = th.mote; for (const p of View.motes) { p.y -= p.s * .0006; p.x += Math.sin(now / 900 + p.p) * .0004; if (p.y < 0) { p.y = 1; p.x = Math.random(); } cx.globalAlpha = .35 + .35 * Math.sin(now / 500 + p.p); cx.fillRect(Math.floor(p.x * w), Math.floor(p.y * h), p.s > .9 ? 2 : 1, p.s > .9 ? 2 : 1); } cx.globalAlpha = 1;
 }
@@ -176,6 +182,7 @@ function drawBeast(sp, k, variant, cxp, base, flip, A, now, side) {
   return { cx: x, cy: base - c.height / 2, x: x * View.s, y: (base - c.height * .6) * View.s };
 }
 function drawBattle(now, dt) {
+  needDetail(1);
   const b = Bat.b, s = Bat.snap, { w, h } = View, panel = $(View.split ? 'meCard' : 'panel').offsetHeight / View.s, top = Bat.top = Math.max(Bat.top, ($('foeCard').offsetHeight + 12) / View.s), wide = !View.split && w * View.s > 700, floor = h - panel - (wide ? 0 : View.split ? 8 : 38) / View.s, stage = View.split ? $('cmds').offsetLeft / View.s : w;
   cx.save(); if (View.shake > .5) cx.translate(Math.round((Math.random() - .5) * View.shake), Math.round((Math.random() - .5) * View.shake));
   const fb = b.foes[s.fi], mb = b.party[s.ai], room = floor - (wide ? 14 : top);
@@ -188,7 +195,7 @@ function drawBattle(now, dt) {
   Bat.parts = Bat.parts.filter(p => (p.t -= dt) > 0); for (const p of Bat.parts) { p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 260 * dt; cx.fillStyle = p.c; cx.fillRect(Math.round(p.x), Math.round(p.y), p.s, p.s); }
   cx.restore();
 }
-function drawTitle(now) {
+function drawTitle(now) { needDetail(1);
   const { w, h } = View, wide = View.split || w > 260, text = $('title').firstElementChild.offsetTop / View.s, hz = Math.floor(wide ? h * .7 : text - 14); drawSky('ash', w, h, hz, now); cx.fillStyle = '#ffd070'; cx.beginPath(); cx.arc(w * .7, hz - 30, 34, 0, 7); cx.fill();
   const k = Math.min(3.4, Math.max(1, Math.min(w / 105, wide ? h / 82 : text / 72))), c = beastSprite('auremaw', Math.round(k * 10) / 10), r = seeded(5);
   cx.drawImage(c, Math.round(wide ? w - c.width * 1.02 : w / 2 - c.width / 2), Math.round((wide ? h * .93 : text - 3) - c.height + Math.sin(now / 900) * 1.5));
